@@ -6,6 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - **Immer auf Deutsch schreiben:** Antworten, Dokumentation, Kommentare, Docstrings, Programmmeldungen, Commits und Pull Requests. Nur Bezeichner und CLI-Parameter sind englisch, und Upstream-Dateien bleiben, wie sie sind.
 - **Das Benutzerhandbuch `HANDBUCH.md` aktuell halten:** Jede Änderung, die Anwender bemerken (Parameter, Standardwerte, Ausgabedateien, Meldungen, Installation, Tempo), gehört im selben Arbeitsschritt ins Handbuch. Es richtet sich an Anwender, nicht an Entwickler; Technisches steht hier in der CLAUDE.md. Nur geprüfte Befehle und gemessene Werte aufnehmen.
+- **Modelle immer im Projekt ablegen:** Gewichte gehören in `checkpoints/` im Projektordner, nie in gemeinsame Caches wie `~/.cache/torch` oder `~/.cache/huggingface`. Das gilt auch für neue Modelle und Werkzeuge: deren Speicherort entsprechend setzen und den Ordner in `.gitignore` halten.
 
 ## Projekt
 
@@ -14,6 +15,7 @@ Fork von Apples Depth Pro 2 (`upstream`: apple-aiml-research/ml-depth-pro-2): me
 Eigene Ergänzung sind `run_depth.sh` und `depth_shots.py`: Sie wandeln einen Ordner mit Shot-Clips in Graustufen-Tiefenvideos um. Die Clips kommen aus dem Nachbarprojekt `../OmniShotCut`, denn Depth Pro 2 erkennt keine Schnitte.
 
 - `main` bleibt deckungsgleich mit `upstream/main`, eigene Arbeit liegt auf Branches. Upstream-Dateien möglichst nicht ändern.
+- Bisher einzige Änderung am Upstream-Code: `CHECKPOINT_DIR` und `resolve_checkpoint` in `src/depth_pro_2/model.py` (Gewichte im Projektordner). Die Angabe zu `checkpoints/` in `AGENTS.md` beschreibt noch das alte Verhalten.
 - Die Modellgewichte sind nur für nicht-kommerzielle Forschung freigegeben (`LICENSE_MODEL`).
 
 ## Befehle
@@ -29,7 +31,7 @@ depth-pro-2 predict -m depthpro2-s --window 8 --overlap 2 -i assets/example.mp4 
 
 - `-m depthpro2-s` immer angeben: Ohne die Option wird H+ geladen (3,5 GB). Dieser Mac (M4, 16 GB) ist für S und eventuell B geeignet.
 - Das Beispielvideo (1920x1440) dauert mit Fenster 8 knapp 4 Minuten. Für schnelle Versuche vorher verkleinern; 1280x720 schafft knapp 2 Frames/s.
-- Gewichte liegen in `~/.cache/torch/hub/checkpoints`; gleichnamige Dateien in `./checkpoints/` (relativ zum Arbeitsverzeichnis) haben Vorrang.
+- Gewichte liegen in `checkpoints/` im Projektordner (von Git ignoriert) und werden bei Bedarf dorthin geladen, egal aus welchem Verzeichnis gestartet wird.
 
 Lint und Format: ruff laut `.pre-commit-config.yaml` (Regeln in `pyproject.toml`, Zeilenlänge 100, Google-Docstrings). Nicht in der Umgebung installiert, Version wie dort angegeben verwenden:
 

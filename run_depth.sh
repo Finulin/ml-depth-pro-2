@@ -16,7 +16,8 @@
 #                       jeweils neben der Quelle). Darin: shot_0000_depth.mp4, ... und
 #                       depth.csv mit Weißpunkt und Brennweite jedes Shots.
 #   --model s|b|l|h     Modellgröße (Standard: s). Für 16 GB RAM sind s und eventuell b
-#                       geeignet. Wird beim ersten Mal geladen (97 MB, 386 MB, 1,3 GB, 3,5 GB).
+#                       geeignet. Wird beim ersten Mal nach checkpoints/ im Projekt geladen
+#                       (97 MB, 386 MB, 1,3 GB, 3,5 GB).
 #   --size N            Kürzere Bildseite für die Berechnung (Standard: 720, 0 = Original).
 #                       Größer = schärfere Kanten, aber deutlich langsamer.
 #   --source_size       Tiefenvideo auf die Auflösung der Quelle hochskalieren.

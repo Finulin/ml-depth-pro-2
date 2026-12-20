@@ -42,6 +42,18 @@ pip install -e .
 
 Beim ersten Start lädt das Programm das Modell aus dem Internet, für die Standardgröße S zusammen 191 MB. Danach wird es lokal wiederverwendet.
 
+### Wo liegen die Modelle?
+
+Alle Modelle liegen im Ordner `checkpoints/` im Projekt. Nicht mehr benötigte Modelle kannst du dort löschen, bei Bedarf werden sie neu geladen:
+
+| Datei beginnt mit | Inhalt | Größe |
+|---|---|---|
+| `depthpro2-fov` | Brennweiten-Schätzer, wird für alle Modelle gebraucht | 94 MB |
+| `depthpro2-s` | Modell S (Standard) | 97 MB |
+| `depthpro2-b` | Modell B | 386 MB |
+| `depthpro2-l` | Modell L | 1,3 GB |
+| `depthpro2-h` | Modell H+ | 3,5 GB |
+
 ## Vom Film zum Tiefenvideo
 
 ### 1. Film in Shots zerlegen

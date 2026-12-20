@@ -33,7 +33,9 @@ VideoMode = Literal["buffered", "unbuffered"]
 DEFAULT_WINDOW = 16
 DEFAULT_OVERLAP = 4
 
-CHECKPOINT_DIR = Path("./checkpoints")
+# Lokale Anpassung: Modelle liegen immer in checkpoints/ im Projektordner, unabhängig vom
+# aktuellen Verzeichnis, statt im gemeinsamen Cache von torch.hub.
+CHECKPOINT_DIR = Path(__file__).resolve().parents[2] / "checkpoints"
 CHECKPOINT_ROOT = "https://ml-site.cdn-apple.com/models/depth-pro-2"
 HUB_REPOSITORY = "apple/DepthPro2"
 
@@ -43,16 +45,12 @@ LOGGER = logging.getLogger(__name__)
 def resolve_checkpoint(uri: str | Path) -> Path:
     """Return a local path to a checkpoint given as a local path or a URL.
 
-    A URL is served from ``./checkpoints/<name>`` if that exists, else downloaded once into the
-    torch hub cache (``$TORCH_HOME/hub/checkpoints``).
+    A URL is served from ``checkpoints/<name>`` in the project folder, downloaded there once.
     """
     text = str(uri)
     if text.startswith(("https://", "http://")):
         name = text.rsplit("/", 1)[-1]
-        local = CHECKPOINT_DIR / name
-        if local.exists():
-            return local
-        cached = Path(torch.hub.get_dir()) / "checkpoints" / name
+        cached = CHECKPOINT_DIR / name
         if not cached.exists():
             LOGGER.info("Downloading %s to %s.", text, cached)
             cached.parent.mkdir(parents=True, exist_ok=True)
