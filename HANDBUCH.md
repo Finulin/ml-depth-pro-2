@@ -2,11 +2,17 @@
 
 Dieses Projekt berechnet aus normalen 2D-Videos Tiefenvideos in Graustufen: Weiß ist nah, Schwarz ist unendlich fern. Grundlage ist Apples Modell Depth Pro 2.
 
-**Inhalt:** [Schnellstart](#schnellstart) · [Installation](#installation) · [Vom Film zum Tiefenvideo](#vom-film-zum-tiefenvideo) · [Ergebnisse](#ergebnisse) · [Einstellungen](#einstellungen) · [Dauer und Speicher](#dauer-und-speicher) · [Clips zusammenfügen](#clips-zusammenfügen) · [Einzelne Fotos und Farbvorschau](#einzelne-fotos-und-farbvorschau) · [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt) · [Lizenz](#lizenz)
+**Inhalt:** [Schnellstart](#schnellstart) · [Installation](#installation) · [Oberfläche](#oberfläche) · [Vom Film zum Tiefenvideo](#vom-film-zum-tiefenvideo) · [Ergebnisse](#ergebnisse) · [Einstellungen](#einstellungen) · [Dauer und Speicher](#dauer-und-speicher) · [Clips zusammenfügen](#clips-zusammenfügen) · [Einzelne Fotos und Farbvorschau](#einzelne-fotos-und-farbvorschau) · [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt) · [Lizenz](#lizenz)
 
 ## Schnellstart
 
-Im Projektordner aufrufen. Zuerst ein paar Shots zum Ausprobieren:
+Mit Oberfläche, im Projektordner aufrufen:
+
+```bash
+./run_ui.sh
+```
+
+Oder im Terminal, zuerst ein paar Shots zum Ausprobieren:
 
 ```bash
 ./run_depth.sh --input /Videos/Film_shots --shots 0-5
@@ -53,6 +59,39 @@ Alle Modelle liegen im Ordner `checkpoints/` im Projekt. Nicht mehr benötigte M
 | `depthpro2-b` | Modell B | 386 MB |
 | `depthpro2-l` | Modell L | 1,3 GB |
 | `depthpro2-h` | Modell H+ | 3,5 GB |
+
+## Oberfläche
+
+`./run_ui.sh` öffnet ein Fenster mit allen Einstellungen, einem Fortschrittsbalken und der Ausgabe des Programms. Oben wählst du zwischen zwei Modi:
+
+- **Einzelnes Video:** ein Video ohne Schnitte oder ein Shot-Ordner wie `Film_shots`.
+- **Batch:** eine Liste von Videos und Shot-Ordnern, die nacheinander verarbeitet werden. Ein Fehler bei einer Quelle hält die übrigen nicht auf. „Ordner hinzufügen“ nimmt auch einen Ordner an, der mehrere Shot-Ordner enthält, und fügt sie einzeln hinzu.
+
+Die Einstellungen gelten für alle Quellen. Sie entsprechen den Parametern unter [Einstellungen](#einstellungen):
+
+| Feld | Parameter |
+|---|---|
+| Modell, Codec | `--model`, `--codec` |
+| Auflösung | `--size`, auch eigene Werte möglich |
+| Fenster, Überlappung | `--window`, `--overlap` |
+| Weiß ab (m) | `--near_m`, leer = automatisch |
+| Nur Shots | `--shots`, wirkt nur bei Shot-Ordnern |
+| Auf Originalgröße hochskalieren | `--source_size` |
+| Alles neu berechnen | `--overwrite`, schaltet sich nach dem Durchlauf wieder aus |
+
+**Speichern in:** Leer lassen, dann entsteht der Ordner `<Name>_depth` neben der Quelle. Sonst wird er im gewählten Ordner angelegt.
+
+**Abbrechen** beendet den laufenden Shot. Ein neuer Start macht beim nächsten offenen Shot weiter, sofern „Alles neu berechnen“ nicht angekreuzt ist.
+
+**Befehl kopieren** legt den passenden Terminalbefehl in die Zwischenablage.
+
+Solange ein Auftrag läuft, geht der Mac nicht von selbst in den Ruhezustand. Beim Zuklappen eines MacBooks kann er trotzdem schlafen. Einstellungen und Batchliste werden bei jedem Start in `~/.depthpro2_ui.json` gespeichert.
+
+Quellen lassen sich auch beim Öffnen angeben, mehrere landen in der Batchliste:
+
+```bash
+./run_ui.sh /Videos/Film1_shots /Videos/Film2_shots
+```
 
 ## Vom Film zum Tiefenvideo
 
@@ -172,6 +211,7 @@ depth-pro-2 predict -m depthpro2-s --save-png16 -i foto.jpg -o out/
 | Meldung oder Problem | Lösung |
 |---|---|
 | „enthält Tiefenvideos mit anderen Einstellungen“ | Im Zielordner liegen Ergebnisse mit anderen Parametern. Anderen `--output_dir` wählen oder mit `--overwrite` ersetzen. |
+| „Zwei Quellen hätten denselben Zielordner“ | In der Batchliste stehen zum Beispiel `Film.mp4` und `Film_shots`. Eine davon entfernen oder getrennt verarbeiten. |
 | „Speicher reicht nicht“ | `--window` und `--overlap` verkleinern, z. B. auf 4 und 1, sonst `--size` verkleinern. |
 | „Clips fehlgeschlagen“ | Die genannten Dateien sind beschädigt oder nicht lesbar. Die übrigen sind fertig. Clips neu schneiden und denselben Aufruf wiederholen. |
 | „Keine passenden Videos“ | Pfad prüfen. Mit `--shots` muss die Nummer am Ende des Dateinamens stehen. |

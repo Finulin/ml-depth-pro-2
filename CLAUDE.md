@@ -12,7 +12,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Fork von Apples Depth Pro 2 (`upstream`: apple-aiml-research/ml-depth-pro-2): metrische Tiefe in Metern aus Fotos, Videos und Live-Bildern. Nur Inferenz, kein Training und keine Auswertung. `README.md` erklärt Bedienung und Ausgaben, `AGENTS.md` Codeaufbau, Gewichte und Export.
 
-Eigene Ergänzung sind `run_depth.sh` und `depth_shots.py`: Sie wandeln einen Ordner mit Shot-Clips in Graustufen-Tiefenvideos um. Die Clips kommen aus dem Nachbarprojekt `../OmniShotCut`, denn Depth Pro 2 erkennt keine Schnitte.
+Eigene Ergänzung sind `run_depth.sh` und `depth_shots.py`, die einen Ordner mit Shot-Clips in Graustufen-Tiefenvideos umwandeln, und die Oberfläche `run_ui.sh` / `depth_ui.py` dafür. `_conda_env.sh` aktiviert für beide Scripts die Umgebung. Die Clips kommen aus dem Nachbarprojekt `../OmniShotCut`, denn Depth Pro 2 erkennt keine Schnitte.
 
 - `main` bleibt deckungsgleich mit `upstream/main`, eigene Arbeit liegt auf Branches. Upstream-Dateien möglichst nicht ändern.
 - Bisher einzige Änderung am Upstream-Code: `CHECKPOINT_DIR` und `resolve_checkpoint` in `src/depth_pro_2/model.py` (Gewichte im Projektordner). Die Angabe zu `checkpoints/` in `AGENTS.md` beschreibt noch das alte Verhalten.
@@ -27,6 +27,7 @@ conda activate depth-pro-2
 depth-pro-2 predict -m depthpro2-s -i assets/example.jpg -o out/
 depth-pro-2 predict -m depthpro2-s --window 8 --overlap 2 -i assets/example.mp4 -o out/
 ./run_depth.sh --input /Videos/Film_shots --shots 0-5    # aktiviert die Umgebung selbst
+./run_ui.sh                                              # Oberfläche mit Batchmodus
 ```
 
 - `-m depthpro2-s` immer angeben: Ohne die Option wird H+ geladen (3,5 GB). Dieser Mac (M4, 16 GB) ist für S und eventuell B geeignet.
@@ -61,7 +62,7 @@ Ablauf: `create_model_and_transforms` → `DepthPro2.infer` (Bild oder ein Clip)
 
 ## depth_shots.py
 
-Alle Parameter stehen im Kopf von `run_depth.sh`; neue dort, in `parse_args` und in `HANDBUCH.md` eintragen. Optionen, die das Ergebnis verändern, gehören zusätzlich in `settings` in `main`, sonst mischt das Fortsetzen alte und neue Tiefenvideos.
+Alle Parameter stehen im Kopf von `run_depth.sh`; neue dort, in `parse_args`, in der Oberfläche (`DEFAULTS`, `build_options`, `options`) und in `HANDBUCH.md` eintragen. Optionen, die das Ergebnis verändern, gehören zusätzlich in `settings` in `main`, sonst mischt das Fortsetzen alte und neue Tiefenvideos.
 
 - Zwei Durchgänge pro Shot: Erst wird die Tiefe als float32 im Zielordner zwischengespeichert, dann skaliert und kodiert. Der Weißpunkt (99,9-%-Perzentil oder `--near_m`) steht erst nach dem ganzen Shot fest.
 - Grauwert g (0 bis 1) → Meter: `weiss_m / g`, `weiss_m` steht in `depth.csv`.
@@ -69,3 +70,13 @@ Alle Parameter stehen im Kopf von `run_depth.sh`; neue dort, in `parse_args` und
 - 10-bit-Werte berechnet `pack_frame` selbst. Nicht durch ffmpegs `scale` aus gray16 ersetzen: Das liegt bis zu 3 Stufen daneben (Weiß 943 statt 940). Aus demselben Grund zum Prüfen die Luma-Ebene direkt lesen.
 - HDR (PQ, HLG) wandelt `hdr_to_sdr` in Python, weil ffmpeg aus conda-forge kein `zscale` hat.
 - Nach Änderungen prüfen: gleiche Framezahl wie der Clip und Grauwerte gegen eine frische Berechnung. HDR-Testdateien mit selbst berechneten YUV-Werten erzeugen; über ffmpegs RGB-Umwandlung erzeugte waren falsch.
+
+## depth_ui.py
+
+Tkinter-Oberfläche, die pro Quelle einmal `run_depth.sh` startet, im Batchmodus nacheinander. Eigene Berechnungen macht sie nicht.
+
+- Der Prozess läuft in einem Pseudo-Terminal mit gesetzter Fenstergröße, sonst gibt tqdm keinen Balken aus. Fortschritt und Fehler liest `read_line` aus der Ausgabe. Bei geänderten Texten in `depth_shots.py` (`Fehler: `, „mit anderen Einstellungen“, Balkenbeschriftung) dort nachziehen.
+- Nur der Hauptthread darf Tkinter benutzen; der Lesethread übergibt alles über `output_queue`.
+- Abbrechen sendet SIGINT an die Prozessgruppe, damit `depth_shots.py` seine Zwischendateien löscht.
+- `depth_shots.py` nicht importieren, das würde beim Öffnen erst torch laden. `VIDEO_EXTENSIONS` und die Zielordner-Regel sind deshalb doppelt vorhanden und müssen gleich bleiben.
+- Prüfen ohne Handarbeit: `DepthUI` in einem Script erzeugen, `SETTINGS_PATH` und `messagebox` ersetzen, Felder über `vars` setzen, `start()` aufrufen und `root.update()` in einer Schleife laufen lassen.
