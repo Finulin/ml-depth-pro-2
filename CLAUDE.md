@@ -2,13 +2,17 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Feste Regeln
+
+- **Immer auf Deutsch schreiben:** Antworten, Dokumentation, Kommentare, Docstrings, Programmmeldungen, Commits und Pull Requests. Nur Bezeichner und CLI-Parameter sind englisch, und Upstream-Dateien bleiben, wie sie sind.
+- **Das Benutzerhandbuch `HANDBUCH.md` aktuell halten:** Jede Änderung, die Anwender bemerken (Parameter, Standardwerte, Ausgabedateien, Meldungen, Installation, Tempo), gehört im selben Arbeitsschritt ins Handbuch. Es richtet sich an Anwender, nicht an Entwickler; Technisches steht hier in der CLAUDE.md. Nur geprüfte Befehle und gemessene Werte aufnehmen.
+
 ## Projekt
 
 Fork von Apples Depth Pro 2 (`upstream`: apple-aiml-research/ml-depth-pro-2): metrische Tiefe in Metern aus Fotos, Videos und Live-Bildern. Nur Inferenz, kein Training und keine Auswertung. `README.md` erklärt Bedienung und Ausgaben, `AGENTS.md` Codeaufbau, Gewichte und Export.
 
 Eigene Ergänzung sind `run_depth.sh` und `depth_shots.py`: Sie wandeln einen Ordner mit Shot-Clips in Graustufen-Tiefenvideos um. Die Clips kommen aus dem Nachbarprojekt `../OmniShotCut`, denn Depth Pro 2 erkennt keine Schnitte.
 
-- Eigene Dateien, Kommentare, Meldungen und Commits auf Deutsch, Bezeichner englisch. Upstream-Code bleibt englisch.
 - `main` bleibt deckungsgleich mit `upstream/main`, eigene Arbeit liegt auf Branches. Upstream-Dateien möglichst nicht ändern.
 - Die Modellgewichte sind nur für nicht-kommerzielle Forschung freigegeben (`LICENSE_MODEL`).
 
@@ -55,7 +59,7 @@ Ablauf: `create_model_and_transforms` → `DepthPro2.infer` (Bild oder ein Clip)
 
 ## depth_shots.py
 
-Alle Parameter stehen im Kopf von `run_depth.sh`; neue dort und in `parse_args` eintragen. Optionen, die das Ergebnis verändern, gehören zusätzlich in `settings` in `main`, sonst mischt das Fortsetzen alte und neue Tiefenvideos.
+Alle Parameter stehen im Kopf von `run_depth.sh`; neue dort, in `parse_args` und in `HANDBUCH.md` eintragen. Optionen, die das Ergebnis verändern, gehören zusätzlich in `settings` in `main`, sonst mischt das Fortsetzen alte und neue Tiefenvideos.
 
 - Zwei Durchgänge pro Shot: Erst wird die Tiefe als float32 im Zielordner zwischengespeichert, dann skaliert und kodiert. Der Weißpunkt (99,9-%-Perzentil oder `--near_m`) steht erst nach dem ganzen Shot fest.
 - Grauwert g (0 bis 1) → Meter: `weiss_m / g`, `weiss_m` steht in `depth.csv`.
