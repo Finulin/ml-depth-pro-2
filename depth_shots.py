@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from fractions import Fraction
 from pathlib import Path
 
@@ -374,6 +375,15 @@ def read_details(path):
     return details if isinstance(details, dict) and "einstellungen" in details else None
 
 
+def format_duration(seconds):
+    """Dauer zum Lesen, z. B. ``8,4 s``, ``1:05 min`` oder ``2:03:07 h``."""
+    if seconds < 59.95:
+        return f"{seconds:.1f} s".replace(".", ",")
+    minutes, seconds = divmod(round(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02d}:{seconds:02d} h" if hours else f"{minutes}:{seconds:02d} min"
+
+
 def main():
     args = parse_args()
     if not args.input.exists():
@@ -411,6 +421,7 @@ def main():
     if not open_jobs:
         return
 
+    start = time.monotonic()
     total = 0
     for clip, _ in open_jobs:
         try:
@@ -423,6 +434,7 @@ def main():
     with tqdm(total=total or None, unit=" Frames", desc="Tiefe", smoothing=0.05) as progress:
         for number, (clip, target) in enumerate(open_jobs, 1):
             progress.set_description(f"Tiefe {clip.stem} ({number}/{len(open_jobs)})")
+            clip_start, frames_before = time.monotonic(), progress.n
             try:
                 process_clip(net, transform, clip, target, args, progress)
             except RuntimeError as error:
@@ -434,8 +446,16 @@ def main():
                     )
                 progress.write(f"Fehler: {error}", file=sys.stderr)
                 failed.append(clip.name)
+                continue
+            seconds = time.monotonic() - clip_start
+            frames = progress.n - frames_before
+            rate = f"{frames / seconds:.1f}".replace(".", ",")
+            progress.write(
+                f"{clip.name}: {frames} Frames in {format_duration(seconds)} ({rate} Frames/s)"
+            )
 
     print(f"{len(open_jobs) - len(failed)} Tiefenvideos gespeichert in {clips[0].parent}")
+    print(f"Gesamtzeit: {format_duration(time.monotonic() - start)}")
     if failed:
         sys.exit(f"Fehler: {len(failed)} Clips fehlgeschlagen: {', '.join(failed[:5])}")
 

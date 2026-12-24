@@ -77,7 +77,7 @@ Alle Parameter stehen im Kopf von `run_depth.sh`; neue dort, in `parse_args`, in
 
 Tkinter-Oberfläche, die pro Quelle einmal `run_depth.sh` startet, im Batchmodus nacheinander. Eigene Berechnungen macht sie nicht.
 
-- Der Prozess läuft in einem Pseudo-Terminal mit gesetzter Fenstergröße, sonst gibt tqdm keinen Balken aus. Fortschritt und Fehler liest `read_line` aus der Ausgabe. Bei geänderten Texten in `depth_shots.py` (`Fehler: `, „mit anderen Einstellungen“, Balkenbeschriftung) dort nachziehen.
+- Der Prozess läuft in einem Pseudo-Terminal mit gesetzter Fenstergröße, sonst gibt tqdm keinen Balken aus. Fortschritt und Fehler liest `read_line` aus der Ausgabe. Bei geänderten Texten in `depth_shots.py` (`Fehler: `, `Gesamtzeit: `, „mit anderen Einstellungen“, Balkenbeschriftung) dort nachziehen.
 - Nur der Hauptthread darf Tkinter benutzen; der Lesethread übergibt alles über `output_queue`.
 - Abbrechen sendet SIGINT an die Prozessgruppe, damit `depth_shots.py` seine Zwischendateien löscht.
 - `depth_shots.py` nicht importieren, das würde beim Öffnen erst torch laden. `VIDEO_EXTENSIONS` und die Auswahlregel für Ordner (`is_clip`, dort in `collect_clips`) sind deshalb doppelt vorhanden und müssen gleich bleiben.

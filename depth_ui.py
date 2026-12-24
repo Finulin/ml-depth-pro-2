@@ -46,6 +46,8 @@ SIZES = ["360", "480", "720", "1080", ORIGINAL_SIZE]
 
 # tqdm-Zeile, z. B. "Tiefe shot_0005 (6/27):  39%|███   | 281/721 [00:18<00:27, 12.3 Frames/s]"
 PROGRESS_RE = re.compile(r"^(?P<phase>.+?):\s+(?P<percent>\d+)%\|[^|]*\|\s*(?P<rest>.*)$")
+#: Letzte Zeile von depth_shots.py, z. B. "Gesamtzeit: 1:05 min"
+DURATION_RE = re.compile(r"^Gesamtzeit: (.+ (?:s|min|h))$")
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 #: Alle Werte sind Text oder Wahrheitswerte; geprüft wird erst beim Start in options().
@@ -95,6 +97,7 @@ class DepthUI:
         self.failed = 0
         self.cancelled = False
         self.last_error = ""
+        self.duration = ""
         self.output_queue = queue.Queue()
 
         settings, batch, tab = self.load_settings()
@@ -446,7 +449,7 @@ class DepthUI:
 
     def start_next(self):
         self.current_item, source, command = self.jobs.pop(0)
-        self.last_error = ""
+        self.last_error = self.duration = ""
         self.set_item_status("läuft …")
         self.append_output(f"$ {shlex.join(command)}\n\n")
         self.progress_bar.configure(value=0)
@@ -502,7 +505,8 @@ class DepthUI:
     def job_finished(self, returncode):
         self.process = None
         if returncode == 0:  # auch wenn Abbrechen erst nach dem Ende ankam
-            self.set_item_status("fertig")
+            # Ohne Zeit, wenn alle Tiefenvideos schon vorhanden waren
+            self.set_item_status(f"fertig, {self.duration}" if self.duration else "fertig")
         elif self.cancelled:
             self.set_item_status("abgebrochen")
         else:
@@ -527,7 +531,9 @@ class DepthUI:
             )
         else:
             self.progress_bar.configure(value=100)
-            text = "Fertig." if self.num_jobs == 1 else f"Alle {self.num_jobs} Aufträge fertig."
+            text = f"Fertig in {self.duration}." if self.duration else "Fertig."
+            if self.num_jobs > 1:
+                text = f"Alle {self.num_jobs} Aufträge fertig."
         if not self.cancelled:
             # Einmal neu berechnen genügt, der nächste Start soll wieder fortsetzen
             self.vars["overwrite"].set(False)
@@ -590,6 +596,8 @@ class DepthUI:
                     text=f"{self.job_prefix()}{match['phase']}: {match['percent']} %  "
                     f"{match['rest']}"
                 )
+        elif match := DURATION_RE.match(line):
+            self.duration = match[1]
         elif "Tiefenvideos mit anderen Einstellungen" in line:
             self.last_error = (
                 "Es gibt schon Tiefenvideos mit anderen Einstellungen. „Alles neu berechnen“ "

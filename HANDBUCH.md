@@ -83,6 +83,8 @@ Die Einstellungen gelten für alle Quellen. Sie entsprechen den Parametern unter
 
 **Abbrechen** beendet den laufenden Shot. Ein neuer Start macht beim nächsten offenen Shot weiter, sofern „Alles neu berechnen“ nicht angekreuzt ist.
 
+**Verbrauchte Zeit:** Die Zeit jedes Clips steht unten in der Ausgabe. Die Gesamtzeit siehst du nach einem einzelnen Video in der Statuszeile, im Batchmodus neben jeder Quelle, z. B. „fertig, 1:05 min“.
+
 **Befehl kopieren** legt den passenden Terminalbefehl in die Zwischenablage.
 
 Solange ein Auftrag läuft, geht der Mac nicht von selbst in den Ruhezustand. Beim Zuklappen eines MacBooks kann er trotzdem schlafen. Einstellungen und Batchliste werden bei jedem Start in `~/.depthpro2_ui.json` gespeichert.
@@ -113,7 +115,14 @@ Wähle mit `--shots` einige typische Shots aus und sieh dir das Ergebnis an. So 
 
 ### 3. Alle Shots berechnen
 
-Ohne `--shots` werden alle Clips verarbeitet. Der Balken zeigt die Restzeit. Mit Strg+C kannst du jederzeit abbrechen: Derselbe Aufruf macht später beim nächsten offenen Shot weiter.
+Ohne `--shots` werden alle Clips verarbeitet. Der Balken zeigt die Restzeit. Nach jedem Clip erscheint eine Zeile mit der verbrauchten Zeit, am Ende die Gesamtzeit einschließlich Laden des Modells:
+
+```text
+shot_0001.mp4: 26 Frames in 2,4 s (11,0 Frames/s)
+Gesamtzeit: 7,1 s
+```
+
+Mit Strg+C kannst du jederzeit abbrechen: Derselbe Aufruf macht später beim nächsten offenen Shot weiter.
 
 ## Ergebnisse
 
