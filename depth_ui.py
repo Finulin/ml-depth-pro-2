@@ -50,6 +50,21 @@ PROGRESS_RE = re.compile(r"^(?P<phase>.+?):\s+(?P<percent>\d+)%\|[^|]*\|\s*(?P<r
 DURATION_RE = re.compile(r"^Gesamtzeit: (.+ (?:s|min|h))$")
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
+
+def show_folder(folder):
+    """Zeigt den Ordner im Finder (Mac), im Windows-Explorer (WSL) oder im Linux-Dateimanager."""
+    if sys.platform == "darwin":
+        subprocess.run(["open", str(folder)], check=True)
+    elif "microsoft" in os.uname().release.lower():
+        path = subprocess.run(
+            ["wslpath", "-w", str(folder)], check=True, stdout=subprocess.PIPE, text=True
+        ).stdout.strip()
+        # Der Explorer meldet auch bei Erfolg den Rückgabewert 1, deshalb kein check
+        subprocess.run(["explorer.exe", path])
+    else:
+        subprocess.run(["xdg-open", str(folder)], check=True)
+
+
 #: Alle Werte sind Text oder Wahrheitswerte; geprüft wird erst beim Start in options().
 DEFAULTS = {
     "source": "",
@@ -416,7 +431,10 @@ class DepthUI:
             source = self.batch.item(items[0], "text") if items else ""
         if source:
             folder = Path(source).expanduser()
-            subprocess.run(["open", str(folder if folder.is_dir() else folder.parent)])
+            try:
+                show_folder(folder if folder.is_dir() else folder.parent)
+            except (OSError, subprocess.CalledProcessError) as error:
+                messagebox.showerror(TITLE, f"Ordner lässt sich nicht öffnen:\n{error}")
 
     def start(self):
         try:

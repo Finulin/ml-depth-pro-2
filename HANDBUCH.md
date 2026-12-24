@@ -28,7 +28,12 @@ Jedes Tiefenvideo liegt danach neben seinem Original: Aus `shot_0000.mp4` entste
 
 ## Installation
 
-Voraussetzungen sind ein Mac mit Apple-Chip und Anaconda oder Miniconda. Die Umgebung wird einmalig im Projektordner eingerichtet:
+Voraussetzungen sind Anaconda oder Miniconda und einer dieser Rechner:
+
+- ein Mac mit Apple-Chip
+- ein Windows-PC mit NVIDIA-Grafikkarte und WSL 2 (Ubuntu), siehe auch [Windows mit WSL](#windows-mit-wsl)
+
+Die Befehle sind auf beiden gleich, unter Windows werden sie im Ubuntu-Terminal eingegeben. Die Umgebung wird einmalig im Projektordner eingerichtet:
 
 ```bash
 conda create -n depth-pro-2 python=3.12
@@ -47,6 +52,33 @@ pip install -e .
 ```
 
 Beim ersten Start lädt das Programm das Modell aus dem Internet, für die Standardgröße S zusammen 191 MB. Danach wird es lokal wiederverwendet.
+
+### Windows mit WSL
+
+- **Grafiktreiber:** Der NVIDIA-Treiber wird nur in Windows installiert, nicht zusätzlich in Ubuntu. `nvidia-smi` muss im Ubuntu-Terminal die Grafikkarte anzeigen.
+- **Download:** `pip install -e .` lädt etwa 3 GB herunter, das kann eine Viertelstunde dauern.
+- **Pfade:** Windows-Laufwerke liegen unter `/mnt`, aus `C:\Videos\Film_shots` wird `/mnt/c/Videos/Film_shots`.
+
+So prüfst du, ob die Grafikkarte benutzt wird. Die Ausgabe muss `True` sein:
+
+```bash
+conda activate depth-pro-2
+```
+
+```bash
+python -c "import torch; print(torch.cuda.is_available())"
+```
+
+Erscheint stattdessen „Segmentation fault“, ist in Ubuntu wahrscheinlich zusätzlich ein Linux-Treiber installiert (Paket `libnvidia-compute-…`), der nicht zum Windows-Treiber passt. Dann bei aktivierter Umgebung einmalig diesen Befehl ausführen. Er sorgt dafür, dass die Umgebung immer den Windows-Treiber benutzt:
+
+```bash
+mkdir -p "$CONDA_PREFIX/etc/conda/activate.d"
+cat > "$CONDA_PREFIX/etc/conda/activate.d/wsl_cuda.sh" <<'EOF'
+export LD_LIBRARY_PATH="$(dirname "$(ls -t /usr/lib/wsl/drivers/*/libnvidia-ptxjitcompiler.so.1 | head -n 1)")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+EOF
+```
+
+Danach `conda activate depth-pro-2` erneut aufrufen und die Prüfung wiederholen.
 
 ### Wo liegen die Modelle?
 
@@ -79,7 +111,7 @@ Die Einstellungen gelten für alle Quellen. Sie entsprechen den Parametern unter
 | Auf Originalgröße hochskalieren | `--source_size` |
 | Alles neu berechnen | `--overwrite`, schaltet sich nach dem Durchlauf wieder aus |
 
-**Ordner öffnen** zeigt den Ordner mit Original und Tiefenvideos im Finder.
+**Ordner öffnen** zeigt den Ordner mit Original und Tiefenvideos im Finder, unter WSL im Windows-Explorer.
 
 **Abbrechen** beendet den laufenden Shot. Ein neuer Start macht beim nächsten offenen Shot weiter, sofern „Alles neu berechnen“ nicht angekreuzt ist.
 
@@ -87,7 +119,7 @@ Die Einstellungen gelten für alle Quellen. Sie entsprechen den Parametern unter
 
 **Befehl kopieren** legt den passenden Terminalbefehl in die Zwischenablage.
 
-Solange ein Auftrag läuft, geht der Mac nicht von selbst in den Ruhezustand. Beim Zuklappen eines MacBooks kann er trotzdem schlafen. Einstellungen und Batchliste werden bei jedem Start in `~/.depthpro2_ui.json` gespeichert.
+Solange ein Auftrag läuft, geht der Mac nicht von selbst in den Ruhezustand. Beim Zuklappen eines MacBooks kann er trotzdem schlafen. Unter Windows wird der Ruhezustand nicht verhindert, dort vor langen Aufträgen in den Energieeinstellungen abschalten. Einstellungen und Batchliste werden bei jedem Start in `~/.depthpro2_ui.json` gespeichert.
 
 Quellen lassen sich auch beim Öffnen angeben, mehrere landen in der Batchliste:
 
@@ -188,6 +220,13 @@ Gemessen auf einem Mac mit M4 und 16 GB, Modell S:
 | 1280x720 | 8 / 2 | knapp 2 Frames pro Sekunde |
 | 1280x720 | 16 / 4 | gut 1 Frame pro Sekunde |
 
+Gemessen unter WSL mit einer NVIDIA RTX 3060 Ti (8 GB), Modell S, mit kurzen Testclips von 1 bis 2 Sekunden:
+
+| Auflösung | `--window` / `--overlap` | Tempo |
+|---|---|---|
+| 640x480 | 8 / 2 | etwa 8 Frames pro Sekunde |
+| 1280x720 | 8 / 2 | knapp 2 Frames pro Sekunde |
+
 Ein Film von zwei Stunden mit 24 Bildern pro Sekunde braucht bei 1280x720 also rund 25 Stunden. Mit `--size 360` geht es deutlich schneller, die Kanten werden aber gröber.
 
 Für 16 GB Arbeitsspeicher sind die Modelle S und eventuell B geeignet. Getestet wurde hier nur S.
@@ -232,6 +271,7 @@ depth-pro-2 predict -m depthpro2-s --save-png16 -i foto.jpg -o out/
 | „Clips fehlgeschlagen“ | Die genannten Dateien sind beschädigt oder nicht lesbar. Die übrigen sind fertig. Clips neu schneiden und denselben Aufruf wiederholen. |
 | „Keine passenden Videos“ | Pfad prüfen. Mit `--shots` muss die Nummer am Ende des Dateinamens stehen. |
 | „conda-Umgebung nicht gefunden“ | [Installation](#installation) ausführen. |
+| „Segmentation fault“ unter Windows/WSL | Umgebung mit `conda activate depth-pro-2` aktivieren. Hilft das nicht: [Windows mit WSL](#windows-mit-wsl). |
 | Untertitel sind im Tiefenvideo sichtbar | Das Modell erkennt eingebrannten Text als Objekt. Quelle ohne eingebrannte Untertitel verwenden. |
 | Helligkeit springt zwischen Shots | `--near_m` verwenden. |
 | Shot ist sehr dunkel | Bei `--near_m` einen größeren Wert wählen oder die Option weglassen. |
