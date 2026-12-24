@@ -62,11 +62,13 @@ Ablauf: `create_model_and_transforms` → `DepthPro2.infer` (Bild oder ein Clip)
 
 ## depth_shots.py
 
-Alle Parameter stehen im Kopf von `run_depth.sh`; neue dort, in `parse_args`, in der Oberfläche (`DEFAULTS`, `build_options`, `options`) und in `HANDBUCH.md` eintragen. Optionen, die das Ergebnis verändern, gehören zusätzlich in `settings` in `main`, sonst mischt das Fortsetzen alte und neue Tiefenvideos.
+Alle Parameter stehen im Kopf von `run_depth.sh`; neue dort, in `parse_args`, in der Oberfläche (`DEFAULTS`, `build_options`, `options`) und in `HANDBUCH.md` eintragen. Optionen, die das Ergebnis verändern, gehören zusätzlich in `origin`, sonst mischt das Fortsetzen alte und neue Tiefenvideos.
 
-- Zwei Durchgänge pro Shot: Erst wird die Tiefe als float32 im Zielordner zwischengespeichert, dann skaliert und kodiert. Der Weißpunkt (99,9-%-Perzentil oder `--near_m`) steht erst nach dem ganzen Shot fest.
-- Grauwert g (0 bis 1) → Meter: `weiss_m / g`, `weiss_m` steht in `depth.csv`.
-- Fertige Shots werden übersprungen, wenn sie in `depth.csv` stehen, die Datei existiert und nicht älter als der Clip ist.
+- **Ausgabe immer neben dem Original** als `<Name>_depth`, keine weiteren Dateien (kein CSV, kein JSON, kein Zielordner). Das ist so gewünscht.
+- Weißpunkt, Brennweite, Quelle und Einstellungen stehen als JSON im Kommentar des Tiefenvideos (`origin`, `read_details`).
+- Zwei Durchgänge pro Shot: Erst wird die Tiefe als float32 im selben Ordner zwischengespeichert, dann skaliert und kodiert. Der Weißpunkt (99,9-%-Perzentil oder `--near_m`) steht erst nach dem ganzen Shot fest.
+- Grauwert g (0 bis 1) → Meter: `weiss_m / g`, `weiss_m` steht im Kommentar.
+- Fertige Shots werden übersprungen, wenn Quelle und Einstellungen im Kommentar passen und die Datei nicht älter als der Clip ist. Dateien ohne diesen Kommentar werden nur mit `--overwrite` ersetzt.
 - 10-bit-Werte berechnet `pack_frame` selbst. Nicht durch ffmpegs `scale` aus gray16 ersetzen: Das liegt bis zu 3 Stufen daneben (Weiß 943 statt 940). Aus demselben Grund zum Prüfen die Luma-Ebene direkt lesen.
 - HDR (PQ, HLG) wandelt `hdr_to_sdr` in Python, weil ffmpeg aus conda-forge kein `zscale` hat.
 - Nach Änderungen prüfen: gleiche Framezahl wie der Clip und Grauwerte gegen eine frische Berechnung. HDR-Testdateien mit selbst berechneten YUV-Werten erzeugen; über ffmpegs RGB-Umwandlung erzeugte waren falsch.
@@ -78,5 +80,5 @@ Tkinter-Oberfläche, die pro Quelle einmal `run_depth.sh` startet, im Batchmodus
 - Der Prozess läuft in einem Pseudo-Terminal mit gesetzter Fenstergröße, sonst gibt tqdm keinen Balken aus. Fortschritt und Fehler liest `read_line` aus der Ausgabe. Bei geänderten Texten in `depth_shots.py` (`Fehler: `, „mit anderen Einstellungen“, Balkenbeschriftung) dort nachziehen.
 - Nur der Hauptthread darf Tkinter benutzen; der Lesethread übergibt alles über `output_queue`.
 - Abbrechen sendet SIGINT an die Prozessgruppe, damit `depth_shots.py` seine Zwischendateien löscht.
-- `depth_shots.py` nicht importieren, das würde beim Öffnen erst torch laden. `VIDEO_EXTENSIONS` und die Zielordner-Regel sind deshalb doppelt vorhanden und müssen gleich bleiben.
+- `depth_shots.py` nicht importieren, das würde beim Öffnen erst torch laden. `VIDEO_EXTENSIONS` und die Auswahlregel für Ordner (`is_clip`, dort in `collect_clips`) sind deshalb doppelt vorhanden und müssen gleich bleiben.
 - Prüfen ohne Handarbeit: `DepthUI` in einem Script erzeugen, `SETTINGS_PATH` und `messagebox` ersetzen, Felder über `vars` setzen, `start()` aufrufen und `root.update()` in einer Schleife laufen lassen.

@@ -2,7 +2,7 @@
 # Wrapper für depth_shots.py: aktiviert die conda-Umgebung depth-pro-2 und erzeugt aus
 # Shot-Clips Graustufen-Tiefenvideos (weiß = nah, schwarz = unendlich fern).
 #
-#   ./run_depth.sh --input /Videos/Film_shots                  # -> /Videos/Film_depth/
+#   ./run_depth.sh --input /Videos/Film_shots                  # alle Shots
 #   ./run_depth.sh --input /Videos/Film_shots --shots 0-5      # zum Ausprobieren
 #   ./run_depth.sh --input /Videos/Film_shots --codec prores --source_size
 #   ./run_depth.sh --help
@@ -10,11 +10,11 @@
 # Die Clips erzeugt OmniShotCut (run_inference.sh, split_shots.sh). Ein einzelnes Video geht
 # auch, es sollte aber keine Schnitte enthalten: Depth Pro 2 erkennt sie nicht.
 #
+# Das Tiefenvideo liegt im selben Ordner wie sein Clip: shot_0000.mp4 -> shot_0000_depth.mp4.
+#
 # Parameter (werden an depth_shots.py durchgereicht):
-#   --input PFAD        Ordner mit Clips oder ein einzelnes Video.
-#   --output_dir PFAD   Zielordner (Standard: Film_shots -> Film_depth, sonst <Name>_depth,
-#                       jeweils neben der Quelle). Darin: shot_0000_depth.mp4, ... und
-#                       depth.csv mit Weißpunkt und Brennweite jedes Shots.
+#   --input PFAD        Ordner mit Clips oder ein einzelnes Video. Videos, deren Name auf _depth
+#                       endet, werden in Ordnern übergangen.
 #   --model s|b|l|h     Modellgröße (Standard: s). Für 16 GB RAM sind s und eventuell b
 #                       geeignet. Wird beim ersten Mal nach checkpoints/ im Projekt geladen
 #                       (97 MB, 386 MB, 1,3 GB, 3,5 GB).
@@ -35,7 +35,8 @@
 #                       übersprungen, ein abgebrochener Lauf wird also fortgesetzt.
 #
 # Grauwert in Meter umrechnen: Tiefe = weiss_m / g, mit g = Grauwert von 0 (schwarz) bis
-# 1 (weiß) und weiss_m aus depth.csv. Das Grau ist also der Kehrwert der Tiefe.
+# 1 (weiß). weiss_m steht im Kommentar des Tiefenvideos:
+#   ffprobe -v error -show_entries format_tags=comment shot_0000_depth.mp4
 #
 # HDR-Clips (PQ, HLG) werden für das Modell nach SDR gewandelt.
 #

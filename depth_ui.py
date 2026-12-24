@@ -51,7 +51,6 @@ ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 #: Alle Werte sind Text oder Wahrheitswerte; geprüft wird erst beim Start in options().
 DEFAULTS = {
     "source": "",
-    "output_parent": "",
     "model": next(iter(MODELS)),
     "size": "720",
     "source_size": False,
@@ -68,23 +67,22 @@ def is_video(path):
     return path.suffix.lower() in VIDEO_EXTENSIONS and not path.name.startswith(".")
 
 
+def is_clip(path):
+    """Ob depth_shots.py das Video in einem Ordner verarbeitet; Tiefenvideos lässt es aus."""
+    return is_video(path) and not path.stem.endswith("_depth")
+
+
 def find_sources(folder):
     """Der Ordner selbst, wenn Videos darin liegen, sonst seine Unterordner mit Videos."""
 
     def has_videos(path):
-        return any(is_video(p) for p in path.iterdir())
+        return any(is_clip(p) for p in path.iterdir())
 
     if has_videos(folder):
         return [folder]
     return sorted(
         p for p in folder.iterdir() if p.is_dir() and not p.name.startswith(".") and has_videos(p)
     )
-
-
-def output_dir_for(source, parent):
-    """Zielordner einer Quelle: <Name>_depth, neben der Quelle oder im gewählten Ordner."""
-    name = source.stem if source.is_file() else source.name
-    return (Path(parent) if parent else source.parent) / (name.removesuffix("_shots") + "_depth")
 
 
 class DepthUI:
@@ -110,13 +108,10 @@ class DepthUI:
         }
 
         root.title(TITLE)
-        root.minsize(780, 720)
+        root.minsize(780, 660)
         self.build_ui()
         self.add_sources(Path(source) for source in batch)
         self.tabs.select(tab)
-        self.update_target_info()
-        for key in ("source", "output_parent"):
-            self.vars[key].trace_add("write", lambda *_: self.update_target_info())
 
         root.protocol("WM_DELETE_WINDOW", self.on_close)
         root.after(100, self.poll_output)
@@ -135,7 +130,6 @@ class DepthUI:
         self.tabs.add(self.build_single_tab(), text="Einzelnes Video")
         self.tabs.add(self.build_batch_tab(), text="Batch")
 
-        self.build_target(main).grid(row=1, column=0, sticky="ew", pady=(10, 0))
         self.build_options(main).grid(row=2, column=0, sticky="ew", pady=(10, 0))
 
         buttons = ttk.Frame(main)
@@ -149,7 +143,7 @@ class DepthUI:
         ttk.Button(buttons, text="Befehl kopieren", command=self.copy_command).pack(
             side="left", padx=(6, 0)
         )
-        ttk.Button(buttons, text="Zielordner öffnen", command=self.open_target).pack(side="right")
+        ttk.Button(buttons, text="Ordner öffnen", command=self.open_folder).pack(side="right")
 
         progress = ttk.Frame(main)
         progress.grid(row=4, column=0, sticky="ew", pady=(10, 0))
@@ -184,7 +178,8 @@ class DepthUI:
         self.hint(
             tab,
             "Ein Video ohne Schnitte oder ein Ordner mit Shots, z. B. Film_shots. Filme mit "
-            "Schnitten zuerst mit OmniShotCut zerlegen.",
+            "Schnitten zuerst mit OmniShotCut zerlegen. Das Tiefenvideo wird als <Name>_depth "
+            "neben dem Original gespeichert.",
         ).grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
         return tab
 
@@ -219,20 +214,10 @@ class DepthUI:
         self.hint(
             tab,
             "Die Quellen werden nacheinander verarbeitet. Ein Ordner kann Shots enthalten oder "
-            "mehrere Shot-Ordner, die dann einzeln hinzugefügt werden.",
+            "mehrere Shot-Ordner, die dann einzeln hinzugefügt werden. Die Tiefenvideos werden als "
+            "<Name>_depth neben den Originalen gespeichert.",
         ).grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
         return tab
-
-    def build_target(self, parent):
-        frame = ttk.LabelFrame(parent, text="Speichern in", padding=8)
-        frame.columnconfigure(0, weight=1)
-        ttk.Entry(frame, textvariable=self.vars["output_parent"]).grid(row=0, column=0, sticky="ew")
-        ttk.Button(frame, text="Auswählen …", command=self.choose_output).grid(
-            row=0, column=1, padx=(6, 0)
-        )
-        self.target_info = self.hint(frame, "")
-        self.target_info.grid(row=1, column=0, columnspan=2, sticky="w", pady=(6, 0))
-        return frame
 
     def build_options(self, parent):
         frame = ttk.LabelFrame(parent, text="Einstellungen", padding=8)
@@ -340,41 +325,14 @@ class DepthUI:
                 raise ValueError("Bitte ein Video oder einen Shot-Ordner auswählen.")
             entries = [(None, Path(self.text("source")).expanduser())]
 
-        parent = self.text("output_parent")
-        if parent and not Path(parent).expanduser().is_dir():
-            raise ValueError(f"Der Ordner unter „Speichern in“ existiert nicht:\n{parent}")
-        parent = parent and str(Path(parent).expanduser())
-
-        jobs, targets = [], {}
+        jobs = []
         for item, source in entries:
             if not source.exists():
                 raise ValueError(f"Nicht gefunden:\n{source}")
             if source.is_file() and not is_video(source):
                 raise ValueError(f"Kein unterstütztes Video:\n{source}")
-            target = output_dir_for(source, parent)
-            # Gleichnamige Quellen würden sich sonst gegenseitig überschreiben
-            key = str(target).casefold()
-            if key in targets:
-                raise ValueError(
-                    f"Zwei Quellen hätten denselben Zielordner:\n{targets[key]}\n{source}\n\n"
-                    "Bitte eine davon entfernen oder getrennt verarbeiten."
-                )
-            targets[key] = source
-            command = [str(RUN_SCRIPT), "--input", str(source), "--output_dir", str(target)]
-            jobs.append((item, source, command + options))
+            jobs.append((item, source, [str(RUN_SCRIPT), "--input", str(source), *options]))
         return jobs
-
-    def update_target_info(self):
-        parent = self.text("output_parent")
-        if self.is_batch():
-            text = "Jede Quelle bekommt einen eigenen Ordner <Name>_depth"
-            text += "." if parent else " neben der Quelle."
-        elif self.text("source"):
-            target = output_dir_for(Path(self.text("source")).expanduser(), parent)
-            text = f"Ergebnis: {target}"
-        else:
-            text = "Leer = neben der Quelle."
-        self.target_info.configure(text=text)
 
     # ---------------------------------------------------------------- Auswahl
 
@@ -400,10 +358,6 @@ class DepthUI:
         path = filedialog.askdirectory(title="Shot-Ordner auswählen", initialdir=self.initial_dir())
         if path:
             self.vars["source"].set(path)
-
-    def choose_output(self):
-        if path := filedialog.askdirectory(title="Tiefenvideos speichern in"):
-            self.vars["output_parent"].set(path)
 
     def batch_items(self):
         return self.batch.get_children()
@@ -451,18 +405,15 @@ class DepthUI:
         self.root.clipboard_append("\n".join(shlex.join(command) for _, _, command in jobs))
         self.status.configure(text="Befehl in die Zwischenablage kopiert.")
 
-    def open_target(self):
-        """Öffnet den Zielordner, oder den nächsten vorhandenen Ordner darüber."""
+    def open_folder(self):
+        """Öffnet den Ordner, in dem Original und Tiefenvideos liegen."""
         source = self.text("source")
         if self.is_batch():
             items = self.batch.selection() or self.batch_items()
             source = self.batch.item(items[0], "text") if items else ""
-        if not source:
-            return
-        folder = output_dir_for(Path(source).expanduser(), self.text("output_parent")).expanduser()
-        while not folder.is_dir():
-            folder = folder.parent
-        subprocess.run(["open", str(folder)])
+        if source:
+            folder = Path(source).expanduser()
+            subprocess.run(["open", str(folder if folder.is_dir() else folder.parent)])
 
     def start(self):
         try:
@@ -641,8 +592,8 @@ class DepthUI:
                 )
         elif "Tiefenvideos mit anderen Einstellungen" in line:
             self.last_error = (
-                "Im Zielordner liegen Tiefenvideos mit anderen Einstellungen. „Alles neu "
-                "berechnen“ ankreuzen oder unter „Speichern in“ einen anderen Ordner wählen."
+                "Es gibt schon Tiefenvideos mit anderen Einstellungen. „Alles neu berechnen“ "
+                "ankreuzen, um sie zu ersetzen, oder sie vorher verschieben."
             )
         elif line.startswith("Fehler: ") or "error: " in line:
             self.last_error = line
@@ -679,8 +630,7 @@ class DepthUI:
 
 def main():
     root = tk.Tk()
-    ui = DepthUI(root, [os.path.abspath(path) for path in sys.argv[1:]])
-    ui.tabs.bind("<<NotebookTabChanged>>", lambda _: ui.update_target_info())
+    DepthUI(root, [os.path.abspath(path) for path in sys.argv[1:]])
     root.mainloop()
 
 

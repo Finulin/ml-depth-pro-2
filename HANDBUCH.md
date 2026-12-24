@@ -24,7 +24,7 @@ Dann der ganze Film, schon fertige Shots werden übersprungen:
 ./run_depth.sh --input /Videos/Film_shots
 ```
 
-Die Tiefenvideos liegen danach in `/Videos/Film_depth/`.
+Jedes Tiefenvideo liegt danach neben seinem Original: Aus `shot_0000.mp4` entsteht `shot_0000_depth.mp4` im selben Ordner.
 
 ## Installation
 
@@ -79,7 +79,7 @@ Die Einstellungen gelten für alle Quellen. Sie entsprechen den Parametern unter
 | Auf Originalgröße hochskalieren | `--source_size` |
 | Alles neu berechnen | `--overwrite`, schaltet sich nach dem Durchlauf wieder aus |
 
-**Speichern in:** Leer lassen, dann entsteht der Ordner `<Name>_depth` neben der Quelle. Sonst wird er im gewählten Ordner angelegt.
+**Ordner öffnen** zeigt den Ordner mit Original und Tiefenvideos im Finder.
 
 **Abbrechen** beendet den laufenden Shot. Ein neuer Start macht beim nächsten offenen Shot weiter, sofern „Alles neu berechnen“ nicht angekreuzt ist.
 
@@ -117,17 +117,25 @@ Ohne `--shots` werden alle Clips verarbeitet. Der Balken zeigt die Restzeit. Mit
 
 ## Ergebnisse
 
-| Datei | Inhalt |
-|---|---|
-| `shot_0000_depth.mp4`, ... | Tiefenvideo je Clip, mit gleicher Framezahl und Bildrate, ohne Ton |
-| `depth.csv` | Übersicht mit Framezahl, Größe, Weißpunkt und Brennweite jedes Shots |
-| `depth_settings.json` | verwendete Einstellungen, wird zum Fortsetzen gebraucht |
+Das Tiefenvideo liegt im selben Ordner wie das Original und heißt genauso mit dem Zusatz `_depth`. Es hat die gleiche Framezahl und Bildrate, aber keinen Ton. Weitere Dateien entstehen nicht.
 
-Bei `--codec prores` enden die Videos auf `.mov`, bei `ffv1` auf `.mkv`.
+| Original | Codec | Tiefenvideo |
+|---|---|---|
+| `shot_0000.mp4` | `hevc` | `shot_0000_depth.mp4` |
+| `shot_0000.mp4` | `prores` | `shot_0000_depth.mov` |
+| `shot_0000.mp4` | `ffv1` | `shot_0000_depth.mkv` |
+
+Videos, deren Name auf `_depth` endet, gelten in einem Ordner als Tiefenvideos und werden nicht noch einmal umgewandelt.
+
+**Vorsicht beim erneuten Schneiden:** OmniShotCut löscht beim Schneiden alle Dateien `shot_*.mp4` im Shot-Ordner und damit auch fertige Tiefenvideos im Codec `hevc`. Sichere sie vorher, wenn du sie behalten willst.
 
 ### Grauwerte in Meter umrechnen
 
-Entfernung in Metern = `weiss_m` ÷ Grauwert. Der Grauwert reicht von 0 (schwarz) bis 1 (weiß), `weiss_m` steht in `depth.csv`.
+Entfernung in Metern = `weiss_m` ÷ Grauwert. Der Grauwert reicht von 0 (schwarz) bis 1 (weiß), `weiss_m` steht zusammen mit Brennweite und Einstellungen im Kommentar des Tiefenvideos:
+
+```bash
+ffprobe -v error -show_entries format_tags=comment shot_0000_depth.mp4
+```
 
 Beispiel mit `weiss_m` = 2: Weiß ist 2 m entfernt, mittleres Grau (0,5) 4 m und dunkles Grau (0,1) 20 m. Die nahen Bereiche bekommen also die meisten Graustufen. Alles, was näher als `weiss_m` ist, wird ebenfalls weiß.
 
@@ -138,7 +146,6 @@ Die Meterangaben sind Schätzungen des Modells, denn die Brennweite wird aus dem
 | Parameter | Standard | Bedeutung |
 |---|---|---|
 | `--input` | – | Ordner mit Clips oder ein einzelnes Video (Pflichtangabe) |
-| `--output_dir` | neben der Quelle | Zielordner; aus `Film_shots` wird `Film_depth` |
 | `--shots` | alle | nur Shots A bis B, z. B. `10-20`, oder ein einzelner, z. B. `5` |
 | `--model` | `s` | Modellgröße `s`, `b`, `l` oder `h`; größer ist schärfer und ruhiger, aber langsamer |
 | `--size` | `720` | kürzere Bildseite für die Berechnung in Pixeln, `0` = Originalgröße |
@@ -176,11 +183,11 @@ Ein Film von zwei Stunden mit 24 Bildern pro Sekunde braucht bei 1280x720 also r
 
 Für 16 GB Arbeitsspeicher sind die Modelle S und eventuell B geeignet. Getestet wurde hier nur S.
 
-Während ein Shot berechnet wird, belegt er im Zielordner zusätzlich Platz: bei 1280x720 etwa 3,7 MB pro Frame, also rund 5 GB pro Minute Shotlänge. Danach wird der Platz wieder frei.
+Während ein Shot berechnet wird, belegt er im Ordner des Originals zusätzlich Platz: bei 1280x720 etwa 3,7 MB pro Frame, also rund 5 GB pro Minute Shotlänge. Danach wird der Platz wieder frei.
 
 ## Clips zusammenfügen
 
-Die Tiefenvideos lassen sich ohne neue Kodierung zu einem Video verbinden. Dafür sollten alle Shots fertig und alle Übergänge im Shot-Ordner enthalten sein, sonst ist das Ergebnis kürzer als der Film. Im Ordner `Film_depth` ausführen:
+Die Tiefenvideos lassen sich ohne neue Kodierung zu einem Video verbinden. Dafür sollten alle Shots fertig und alle Übergänge im Shot-Ordner enthalten sein, sonst ist das Ergebnis kürzer als der Film. Im Shot-Ordner ausführen, hier für den Codec `hevc`:
 
 ```bash
 for f in shot_*_depth.mp4; do echo "file '$f'"; done > liste.txt
@@ -210,8 +217,8 @@ depth-pro-2 predict -m depthpro2-s --save-png16 -i foto.jpg -o out/
 
 | Meldung oder Problem | Lösung |
 |---|---|
-| „enthält Tiefenvideos mit anderen Einstellungen“ | Im Zielordner liegen Ergebnisse mit anderen Parametern. Anderen `--output_dir` wählen oder mit `--overwrite` ersetzen. |
-| „Zwei Quellen hätten denselben Zielordner“ | In der Batchliste stehen zum Beispiel `Film.mp4` und `Film_shots`. Eine davon entfernen oder getrennt verarbeiten. |
+| „Tiefenvideos mit anderen Einstellungen vorhanden“ | Neben den Originalen liegen schon Tiefenvideos mit anderen Parametern oder fremde Dateien mit diesem Namen. Verschieben oder mit `--overwrite` ersetzen. |
+| „ist schon ein Tiefenvideo“ | Als Quelle wurde ein Tiefenvideo gewählt statt des Originals. |
 | „Speicher reicht nicht“ | `--window` und `--overlap` verkleinern, z. B. auf 4 und 1, sonst `--size` verkleinern. |
 | „Clips fehlgeschlagen“ | Die genannten Dateien sind beschädigt oder nicht lesbar. Die übrigen sind fertig. Clips neu schneiden und denselben Aufruf wiederholen. |
 | „Keine passenden Videos“ | Pfad prüfen. Mit `--shots` muss die Nummer am Ende des Dateinamens stehen. |

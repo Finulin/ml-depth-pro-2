@@ -1,10 +1,10 @@
 """Erzeugt aus Shot-Clips (oder einem einzelnen Video) Graustufen-Tiefenvideos mit Depth Pro 2.
 
-Weiß = nah, Schwarz = unendlich fern. Parameter sind in run_depth.sh beschrieben.
+Weiß = nah, Schwarz = unendlich fern. Das Tiefenvideo liegt als <Name>_depth neben seinem Clip.
+Parameter sind in run_depth.sh beschrieben.
 """
 
 import argparse
-import csv
 import json
 import os
 import re
@@ -21,7 +21,7 @@ from depth_pro_2 import create_model_and_transforms
 
 VIDEO_EXTENSIONS = {".mov", ".mp4", ".m4v", ".avi", ".mkv", ".webm", ".mpg", ".mpeg", ".mts"}
 EXTENSIONS = {"hevc": ".mp4", "prores": ".mov", "ffv1": ".mkv"}
-CSV_FIELDS = ["datei", "quelle", "frames", "breite", "hoehe", "fps", "weiss_m", "brennweite_px"]
+DEPTH_SUFFIX = "_depth"
 TEMP_PREFIX = ".depth_tmp_"
 
 #: Jeder wievielte Pixel (je Achse) in die Ermittlung des Weißpunkts eingeht.
@@ -39,13 +39,6 @@ def parse_args():
         type=Path,
         required=True,
         help="Ordner mit Shot-Clips, z. B. Film_shots, oder ein einzelnes Video.",
-    )
-    parser.add_argument(
-        "--output_dir",
-        type=Path,
-        default=None,
-        help="Zielordner. Standard: Film_shots -> Film_depth, sonst <Name>_depth, "
-        "jeweils neben der Quelle.",
     )
     parser.add_argument(
         "--model", choices=["s", "b", "l", "h"], default="s", help="Modellgröße (Standard: s)."
@@ -106,13 +99,15 @@ def parse_args():
 
 
 def collect_clips(source, shots):
-    """Die zu verarbeitenden Videos, bei einem Ordner nach Namen sortiert."""
+    """Die zu verarbeitenden Videos, bei einem Ordner nach Namen sortiert und ohne Tiefenvideos."""
     if source.is_file():
         return [source]
     clips = sorted(
         p
         for p in source.iterdir()
-        if p.suffix.lower() in VIDEO_EXTENSIONS and not p.name.startswith(".")
+        if p.suffix.lower() in VIDEO_EXTENSIONS
+        and not p.name.startswith(".")
+        and not p.stem.endswith(DEPTH_SUFFIX)
     )
     if shots is not None:
         first, _, last = shots.partition("-")
@@ -120,11 +115,6 @@ def collect_clips(source, shots):
         numbers = {p: re.search(r"(\d+)$", p.stem) for p in clips}
         clips = [p for p in clips if numbers[p] and first <= int(numbers[p][1]) <= last]
     return clips
-
-
-def default_output_dir(source):
-    name = source.stem if source.is_file() else source.name
-    return source.parent / (name.removesuffix("_shots") + "_depth")
 
 
 def probe(path):
@@ -242,8 +232,11 @@ def pack_frame(gray, codec):
     return luma + chroma
 
 
-def encoder_command(path, codec, size, target, fps):
-    """ffmpeg-Aufruf, der die Frames aus pack_frame von stdin kodiert."""
+def encoder_command(path, codec, size, target, fps, details):
+    """ffmpeg-Aufruf, der die Frames aus pack_frame von stdin kodiert.
+
+    ``details`` landet als Kommentar in der Datei, siehe read_details.
+    """
     pix_fmt = {"ffv1": "gray16le", "hevc": "yuv420p10le", "prores": "yuv422p10le"}[codec]
     command = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", pix_fmt]
     if codec != "ffv1":
@@ -282,11 +275,12 @@ def encoder_command(path, codec, size, target, fps):
             options += ["-c:v", "prores_ks", "-profile:v", "hq", "-vendor", "apl0"]
     if filters:
         command += ["-vf", ",".join(filters)]
-    return command + options + [str(path)]
+    comment = json.dumps(details, ensure_ascii=False)
+    return command + options + ["-metadata", f"comment={comment}", str(path)]
 
 
 def process_clip(net, transform, clip, target, args, progress):
-    """Berechnet ein Tiefenvideo und liefert seine Zeile für depth.csv."""
+    """Berechnet das Tiefenvideo ``target`` zu ``clip``."""
     info = probe(clip)
     size = model_size(info["width"], info["height"], args.size)
     # 4:2:0 und 4:2:2 brauchen gerade Seiten
@@ -330,7 +324,12 @@ def process_clip(net, transform, clip, target, args, progress):
                 white = 1.0
 
         # 2. Durchgang: auf 16 Bit skalieren und kodieren
-        command = encoder_command(video_path, args.codec, size, output_size, info["fps"])
+        details = {
+            "weiss_m": round(1 / white, 4),
+            "brennweite_px": round(focal_px * output_size[0] / size[0], 1),
+            **origin(clip, args),
+        }
+        command = encoder_command(video_path, args.codec, size, output_size, info["fps"], details)
         encoder = subprocess.Popen(command, stdin=subprocess.PIPE)
         try:
             with open(raw_path, "rb") as raw:
@@ -352,33 +351,27 @@ def process_clip(net, transform, clip, target, args, progress):
         raw_path.unlink(missing_ok=True)
         video_path.unlink(missing_ok=True)
 
-    return {
-        "datei": target.name,
-        "quelle": clip.name,
-        "frames": count,
-        "breite": output_size[0],
-        "hoehe": output_size[1],
-        "fps": str(info["fps"]),
-        "weiss_m": f"{1 / white:.4f}",
-        "brennweite_px": f"{focal_px * output_size[0] / size[0]:.1f}",
-    }
+
+def origin(clip, args):
+    """Quelle und Einstellungen eines Tiefenvideos, soweit sie sein Bild bestimmen."""
+    keys = ("model", "size", "source_size", "window", "overlap", "near_m", "codec")
+    return {"quelle": clip.name, "einstellungen": {key: getattr(args, key) for key in keys}}
 
 
-def read_rows(path):
-    if not path.exists():
-        return {}
-    with open(path, newline="") as file:
-        return {row["datei"]: row for row in csv.DictReader(file)}
-
-
-def write_rows(path, rows):
-    """Schreibt depth.csv in einem Schritt, damit ein Abbruch keine halbe Datei hinterlässt."""
-    temp = path.with_name(TEMP_PREFIX + path.name)
-    with open(temp, "w", newline="") as file:
-        writer = csv.DictWriter(file, CSV_FIELDS)
-        writer.writeheader()
-        writer.writerows(rows[name] for name in sorted(rows))
-    os.replace(temp, path)
+def read_details(path):
+    """Die beim Kodieren im Kommentar abgelegten Angaben, ``None`` bei fremden Videos."""
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json", path],
+        capture_output=True,
+        text=True,
+    )
+    try:
+        tags = json.loads(result.stdout).get("format", {}).get("tags", {})
+        # Matroska schreibt den Namen groß
+        details = json.loads(next(v for k, v in tags.items() if k.lower() == "comment"))
+    except (ValueError, StopIteration):
+        return None
+    return details if isinstance(details, dict) and "einstellungen" in details else None
 
 
 def main():
@@ -392,43 +385,31 @@ def main():
     if len({clip.stem for clip in clips}) < len(clips):
         sys.exit("Fehler: Mehrere Videos heißen bis auf die Endung gleich.")
 
-    output_dir = (args.output_dir or default_output_dir(source)).resolve()
-    if source.is_dir() and output_dir == source:
-        sys.exit("Fehler: Zielordner und Quellordner müssen verschieden sein.")
-    output_dir.mkdir(parents=True, exist_ok=True)
+    if source.is_file() and read_details(source):
+        sys.exit(f"Fehler: {source} ist schon ein Tiefenvideo.")
 
-    # Fertige Tiefenvideos nur weiterverwenden, wenn sie mit denselben Einstellungen entstanden
-    settings = {
-        key: getattr(args, key)
-        for key in ("model", "size", "source_size", "window", "overlap", "near_m", "codec")
-    }
-    settings_path, csv_path = output_dir / "depth_settings.json", output_dir / "depth.csv"
-    rows = read_rows(csv_path)
-    if rows and settings_path.exists() and json.loads(settings_path.read_text()) != settings:
-        if not args.overwrite:
-            sys.exit(
-                f"Fehler: {output_dir} enthält Tiefenvideos mit anderen Einstellungen. "
-                "Mit --overwrite ersetzen oder anderen --output_dir wählen."
-            )
-        rows = {}  # auch Shots außerhalb von --shots gelten damit als veraltet
-        write_rows(csv_path, rows)
-
-    def is_done(clip, target):
-        # Neu geschnittene Clips sind jünger als ihr altes Tiefenvideo
-        return (
-            not args.overwrite
-            and target.name in rows
-            and target.exists()
-            and target.stat().st_mtime >= clip.stat().st_mtime
+    open_jobs, foreign = [], []
+    for clip in clips:
+        target = clip.with_name(clip.stem + DEPTH_SUFFIX + EXTENSIONS[args.codec])
+        if args.overwrite or not target.exists():
+            open_jobs.append((clip, target))
+            continue
+        details, expected = read_details(target), origin(clip, args)
+        if details is None:  # nicht von hier, also nie ungefragt ersetzen
+            foreign.append(target.name)
+        elif target.stat().st_mtime < clip.stat().st_mtime:  # Clip wurde neu geschnitten
+            open_jobs.append((clip, target))
+        elif any(details.get(key) != expected[key] for key in expected):
+            foreign.append(target.name)
+    if foreign:
+        sys.exit(
+            f"Fehler: {len(foreign)} Tiefenvideos mit anderen Einstellungen vorhanden, "
+            f"z. B. {foreign[0]}. Mit --overwrite ersetzen oder vorher verschieben."
         )
-
-    jobs = [(clip, output_dir / f"{clip.stem}_depth{EXTENSIONS[args.codec]}") for clip in clips]
-    open_jobs = [job for job in jobs if not is_done(*job)]
-    if len(open_jobs) < len(jobs):
-        print(f"{len(jobs) - len(open_jobs)} von {len(jobs)} Tiefenvideos sind schon fertig.")
+    if len(open_jobs) < len(clips):
+        print(f"{len(clips) - len(open_jobs)} von {len(clips)} Tiefenvideos sind schon fertig.")
     if not open_jobs:
         return
-    settings_path.write_text(json.dumps(settings, indent=2) + "\n")
 
     total = 0
     for clip, _ in open_jobs:
@@ -443,7 +424,7 @@ def main():
         for number, (clip, target) in enumerate(open_jobs, 1):
             progress.set_description(f"Tiefe {clip.stem} ({number}/{len(open_jobs)})")
             try:
-                rows[target.name] = process_clip(net, transform, clip, target, args, progress)
+                process_clip(net, transform, clip, target, args, progress)
             except RuntimeError as error:
                 if "out of memory" in str(error).lower():
                     progress.close()
@@ -453,13 +434,8 @@ def main():
                     )
                 progress.write(f"Fehler: {error}", file=sys.stderr)
                 failed.append(clip.name)
-                continue
-            write_rows(csv_path, rows)
 
-    print(
-        f"{len(open_jobs) - len(failed)} Tiefenvideos gespeichert in {output_dir} "
-        "(Übersicht: depth.csv)"
-    )
+    print(f"{len(open_jobs) - len(failed)} Tiefenvideos gespeichert in {clips[0].parent}")
     if failed:
         sys.exit(f"Fehler: {len(failed)} Clips fehlgeschlagen: {', '.join(failed[:5])}")
 
