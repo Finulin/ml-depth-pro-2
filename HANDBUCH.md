@@ -220,14 +220,17 @@ Gemessen auf einem Mac mit M4 und 16 GB, Modell S:
 | 1280x720 | 8 / 2 | knapp 2 Frames pro Sekunde |
 | 1280x720 | 16 / 4 | gut 1 Frame pro Sekunde |
 
-Gemessen unter WSL mit einer NVIDIA RTX 3060 Ti (8 GB), Modell S, mit kurzen Testclips von 1 bis 2 Sekunden:
+Gemessen unter WSL mit einer NVIDIA RTX 3060 Ti (8 GB), Modell S, mit mehreren kurzen Testclips nacheinander:
 
 | Auflösung | `--window` / `--overlap` | Tempo |
 |---|---|---|
-| 640x480 | 8 / 2 | etwa 8 Frames pro Sekunde |
-| 1280x720 | 8 / 2 | knapp 2 Frames pro Sekunde |
+| 640x480 | 8 / 2 | etwa 28 Frames pro Sekunde |
+| 1280x720 | 8 / 2 | etwa 8 Frames pro Sekunde |
+| 1920x1080 (`--size 1080`) | 8 / 2 | etwa 3 Frames pro Sekunde |
 
-Ein Film von zwei Stunden mit 24 Bildern pro Sekunde braucht bei 1280x720 also rund 25 Stunden. Mit `--size 360` geht es deutlich schneller, die Kanten werden aber gröber.
+Dabei waren in 1280x720 höchstens 2,3 GB und in 1920x1080 höchstens 3,7 GB Grafikspeicher belegt. Der erste Clip eines Laufs kann deutlich langsamer sein, vor allem bei der ersten Nutzung einer Auflösung. Ein einzelner kurzer Clip sagt deshalb wenig über das Tempo eines ganzen Films.
+
+Ein Film von zwei Stunden mit 24 Bildern pro Sekunde braucht bei 1280x720 also rund 25 Stunden auf dem Mac und rund 6 Stunden auf der RTX 3060 Ti. Mit `--size 360` geht es deutlich schneller, die Kanten werden aber gröber.
 
 Für 16 GB Arbeitsspeicher sind die Modelle S und eventuell B geeignet. Getestet wurde hier nur S.
 
