@@ -30,8 +30,8 @@ depth-pro-2 predict -m depthpro2-s --window 8 --overlap 2 -i assets/example.mp4 
 ./run_ui.sh                                              # Oberfläche mit Batchmodus
 ```
 
-- `-m depthpro2-s` immer angeben: Ohne die Option wird H+ geladen (3,5 GB). Dieser Mac (M4, 16 GB) ist für S und eventuell B geeignet.
-- Das Beispielvideo (1920x1440) dauert mit Fenster 8 knapp 4 Minuten. Für schnelle Versuche vorher verkleinern; 1280x720 schafft knapp 2 Frames/s.
+- `-m depthpro2-s` immer angeben: Ohne die Option wird H+ geladen (3,5 GB). Genutzt werden ein Mac (M4, 16 GB), geeignet für S und eventuell B, und WSL mit RTX 3060 Ti (8 GB), dort ist nur S gemessen.
+- Das Beispielvideo (1920x1440) dauert auf dem Mac mit Fenster 8 knapp 4 Minuten. Für schnelle Versuche vorher verkleinern; 1280x720 schafft auf beiden Rechnern knapp 2 Frames/s.
 - Gewichte liegen in `checkpoints/` im Projektordner (von Git ignoriert) und werden bei Bedarf dorthin geladen, egal aus welchem Verzeichnis gestartet wird.
 
 Lint und Format: ruff laut `.pre-commit-config.yaml` (Regeln in `pyproject.toml`, Zeilenlänge 100, Google-Docstrings). Nicht in der Umgebung installiert, Version wie dort angegeben verwenden:
