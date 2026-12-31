@@ -194,10 +194,32 @@ Die Meterangaben sind Schätzungen des Modells, denn die Brennweite wird aus dem
 | `--near_m` | automatisch | diese Entfernung in Metern wird in allen Shots weiß |
 | `--codec` | `hevc` | `hevc`, `prores` oder `ffv1` |
 | `--window` | `8` | gemeinsam berechnete Frames; mehr ist ruhiger, aber langsamer |
-| `--overlap` | `2` | Überlappung der Fenster, muss kleiner als `--window` sein |
+| `--overlap` | `2` | gemeinsame Frames benachbarter Fenster, siehe [Fenster und Überlappung](#fenster-und-überlappung) |
 | `--overwrite` | aus | alles neu berechnen statt fortzusetzen |
 
 `./run_depth.sh --help` zeigt die Kurzfassung.
+
+### Fenster und Überlappung
+
+Das Modell berechnet ein Video in Gruppen von Frames, den Fenstern. Innerhalb eines Fensters ist die Tiefe ruhig, weil die Frames gemeinsam berechnet werden. Von einem Fenster zum nächsten kann sie leicht springen. Die Überlappung gibt an, wie viele Frames zwei benachbarte Fenster gemeinsam haben. Diese Frames werden doppelt berechnet und weich überblendet.
+
+Beim Standard, Fenster 8 und Überlappung 2, sieht das so aus:
+
+```
+Fenster 1: Frames 1–8
+Fenster 2: Frames 7–14
+Fenster 3: Frames 13–20
+```
+
+Bei Fenster 8 wirken sich andere Werte so aus:
+
+| Überlappung | Wirkung | Rechenaufwand (rechnerisch) |
+|---|---|---|
+| 0 | keine Überblendung, Sprünge am ehesten sichtbar | 1-fach |
+| 2 (Standard) | kurze Überblendung, guter Kompromiss | etwa 1,3-fach |
+| 4 | längere, weichere Überblendung | 2-fach |
+
+Der Standard reicht normalerweise aus. Springt oder pumpt die Helligkeit im Tiefenvideo in regelmäßigem Abstand, beim Standard alle 6 Frames, an einem betroffenen Shot `--overlap 4` ausprobieren. Die Überlappung muss immer kleiner als das Fenster sein. Gibt es für den Shot schon ein Tiefenvideo mit einem anderen Wert, bricht das Programm mit einem Hinweis ab. Ersetzt wird es nur mit `--overwrite` (Oberfläche: „Alles neu berechnen“).
 
 ### Welche Grauwerte?
 
